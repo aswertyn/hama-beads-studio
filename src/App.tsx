@@ -720,7 +720,7 @@ export default function App() {
     <main>
       <header>
         <div>
-          <span className="eyebrow">HAMA BEADS STUDIO · V0.2.1</span>
+          <span className="eyebrow">HAMA BEADS STUDIO · V0.2.2</span>
           <h1>Hamasificador</h1>
           <p>Convierte, ajusta y cuenta cada cuenta de tu diseño.</p>
         </div>
