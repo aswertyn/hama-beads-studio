@@ -1,6 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { zipSync } from 'fflate';
-import { FaFillDrip, FaMoon, FaUndo, FaRedo, FaSun } from 'react-icons/fa';
+import { FaDownload, FaFillDrip, FaImage, FaMoon, FaPaintBrush, FaRedo, FaSlidersH, FaSun, FaUndo } from 'react-icons/fa';
+
+const tutorialSteps = [
+  {
+    title: 'Carga una imagen',
+    description: 'Pulsa Subir imagen o arrastra un archivo PNG, JPG o WebP al recuadro.',
+    icon: FaImage,
+  },
+  {
+    title: 'Ajusta el patrón',
+    description: 'Elige el tamaño de la cuadrícula, el nivel de detalle y si quieres resaltar los contornos.',
+    icon: FaSlidersH,
+  },
+  {
+    title: 'Edita las cuentas',
+    description: 'Elige un color y arrastra para pintar. Usa la cubeta para rellenar una zona o arrastra con el botón derecho para trazar una línea recta.',
+    icon: FaPaintBrush,
+  },
+  {
+    title: 'Guardar proyecto',
+    description: 'Guarda un proyecto en formato .hama para retomarlo después o descarga el patrón como PNG o ZIP.',
+    icon: FaDownload,
+  },
+];
 
 type RGB = [number, number, number];
 type Bead = { name: string; hex: string; rgb: RGB };
@@ -58,6 +81,17 @@ const detailLevels = {
 };
 type Detail = keyof typeof detailLevels;
 type Cell = { x: number; y: number };
+
+function pointerCell(e: React.PointerEvent<HTMLCanvasElement>): Cell {
+  const target = e.currentTarget;
+  const bounds = target.getBoundingClientRect();
+  const toCell = (offset: number, length: number, pixels: number) =>
+    Math.floor((offset / length * pixels - coordinateMargin) / cellSize);
+  return {
+    x: toCell(e.clientX - bounds.left - target.clientLeft, target.clientWidth, target.width),
+    y: toCell(e.clientY - bounds.top - target.clientTop, target.clientHeight, target.height),
+  };
+}
 
 function lineCells(start: Cell, end: Cell, size: GridSize) {
   const dx = end.x - start.x;
@@ -386,10 +420,12 @@ export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const projectInput = useRef<HTMLInputElement>(null);
+  const tutorial = useRef<HTMLDialogElement>(null);
   const uploadId = useRef(0);
   const stroke = useRef<{ pointerId: number; cell: Cell; id: number; lineColor?: number } | null>(null);
   const strokeId = useRef(0);
   const [linePreview, setLinePreview] = useState<{ cells: number[]; color: number } | null>(null);
+  const [coordinate, setCoordinate] = useState<{ cell: Cell; left: number; top: number } | null>(null);
 
   const base = useMemo(() => source ? convert(source, size, outline, detail) : Array<number>(size * size).fill(-1),
     [source, size, outline, detail]);
@@ -399,8 +435,6 @@ export default function App() {
   const counts = useMemo(() => palette.map((c, i) => ({ ...c, count: grid.filter(v => v === i).length }))
     .filter(c => c.count > 0).sort((a, b) => b.count - a.count), [grid]);
   const total = counts.reduce((n, c) => n + c.count, 0);
-
-  const estimatedCm = (size * 0.26).toFixed(1);
 
   useEffect(() => {
     if (!canvas.current) return;
@@ -447,7 +481,21 @@ export default function App() {
     }
   }
 
-  function paint(e: React.PointerEvent<HTMLCanvasElement>) {
+  function movePointer(e: React.PointerEvent<HTMLCanvasElement>) {
+    const cell = pointerCell(e);
+    if (e.pointerType !== 'touch' && cell.x >= 0 && cell.y >= 0 && cell.x < size && cell.y < size) {
+      setCoordinate({
+        cell,
+        left: Math.min(e.clientX + 14, window.innerWidth - 144),
+        top: e.clientY + 36 < window.innerHeight ? e.clientY + 14 : e.clientY - 32,
+      });
+    } else {
+      setCoordinate(null);
+    }
+    paint(e, cell);
+  }
+
+  function paint(e: React.PointerEvent<HTMLCanvasElement>, position?: Cell) {
     const target = e.currentTarget;
     const previous = stroke.current;
     const startingLine = e.type === 'pointerdown' && e.button === 2;
@@ -457,11 +505,7 @@ export default function App() {
       return;
     }
 
-    const bounds = target.getBoundingClientRect();
-    const toCell = (offset: number, length: number, pixels: number) =>
-      Math.floor((offset / length * pixels - coordinateMargin) / cellSize);
-    const x = toCell(e.clientX - bounds.left - target.clientLeft, target.clientWidth, target.width);
-    const y = toCell(e.clientY - bounds.top - target.clientTop, target.clientHeight, target.height);
+    const { x, y } = position ?? pointerCell(e);
     if (e.type === 'pointerdown') {
       if (x < 0 || y < 0 || x >= size || y >= size) return;
       if (startingLine || !bucket) target.setPointerCapture(e.pointerId);
@@ -677,10 +721,13 @@ export default function App() {
       <header>
         <div>
           <span className="eyebrow">HAMA BEADS STUDIO · V0.2.1</span>
-          <h1>De imagen a patrón de cuentas</h1>
+          <h1>Hamasificador</h1>
           <p>Convierte, ajusta y cuenta cada cuenta de tu diseño.</p>
         </div>
         <div className="header-actions">
+          <button type="button" aria-haspopup="dialog" onClick={() => tutorial.current?.showModal()}>
+            Tutorial
+          </button>
           <button
             className="theme-toggle"
             type="button"
@@ -737,13 +784,18 @@ export default function App() {
               ref={canvas}
               onPointerDown={paint}
               onContextMenu={e => e.preventDefault()}
-              onPointerMove={paint}
+              onPointerMove={movePointer}
+              onPointerLeave={() => setCoordinate(null)}
               onPointerUp={finishStroke}
               onPointerCancel={finishStroke}
               onLostPointerCapture={finishStroke}
               aria-label={`Patrón editable de ${size} por ${size}`}
-              title="Usa el botón izquierdo para pintar y arrastra con el derecho para trazar una línea recta."
             />
+            {coordinate && (
+              <span className="coordinate-tooltip" style={{ left: coordinate.left, top: coordinate.top }}>
+                Fila {coordinate.cell.y + 1} · Columna {coordinate.cell.x + 1}
+              </span>
+            )}
           </div>
           <div className="actions">
             <button onClick={exportPNG} title="Descarga el patrón con las opciones de vista actuales.">
@@ -781,10 +833,6 @@ export default function App() {
               Abrir proyecto
             </button>
           </div>
-          <p className="hint">
-            Tamaño estimado con cuentas de 2.6 mm: {estimatedCm} × {estimatedCm} cm. El tamaño real depende de la
-            separación entre clavijas.
-          </p>
         </section>
 
         <section className="panel controls">
@@ -913,14 +961,30 @@ export default function App() {
             <span>Total</span>
             <strong>{total} / {grid.length}</strong>
           </div>
-          <p className="hint">
-            Paleta genérica de 26 colores. Los nombres y tonos no equivalen todavía a los
-            códigos comerciales Babeefly.
-          </p>
         </section>
       </div>
 
-      <footer>Prototipo local · Sin subida de imágenes a servidores</footer>
+      <dialog ref={tutorial} className="tutorial" aria-labelledby="tutorial-title">
+        <div className="tutorial-header">
+          <h2 id="tutorial-title">Tutorial</h2>
+          <form method="dialog">
+            <button type="submit" autoFocus>Cerrar</button>
+          </form>
+        </div>
+        <ol className="tutorial-steps">
+          {tutorialSteps.map(({ title, description, icon: Icon }) => (
+            <li key={title}>
+              <div className="tutorial-illustration">
+                <Icon aria-hidden="true" />
+              </div>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </li>
+          ))}
+        </ol>
+      </dialog>
+
+      <footer>Prototipo local</footer>
     </main>
   );
 }

@@ -58,19 +58,25 @@ header p {
   gap: 8px;
 }
 
-.theme-toggle {
+.header-actions > button,
+.header-actions > .chip {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: clamp(84px, 12vw, 108px);
+  height: 48px;
   padding: 0;
+  border-radius: 10px;
+}
+
+.theme-toggle {
+  font-size: 20px;
 }
 
 .layout {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .panel {
@@ -252,6 +258,18 @@ button:hover {
   border: 1px solid #ddd;
 }
 
+.coordinate-tooltip {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 5px;
+  padding: 4px 8px;
+  background: #182a42;
+  color: white;
+  font-size: 12px;
+}
+
 .actions {
   display: flex;
   gap: 8px;
@@ -399,6 +417,68 @@ footer {
   color: #ff9aae;
 }
 
+.tutorial {
+  width: min(680px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 24px;
+  background: white;
+  color: inherit;
+  border: 1px solid #dae5f3;
+  border-radius: 18px;
+}
+
+.tutorial::backdrop {
+  background: rgb(16 24 36 / 65%);
+}
+
+.tutorial-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tutorial-header h2 {
+  margin: 0;
+}
+
+.tutorial-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 0;
+  padding-left: 22px;
+}
+
+.tutorial-steps h3 {
+  margin: 10px 0 6px;
+}
+
+.tutorial-steps p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.tutorial-illustration {
+  display: grid;
+  place-items: center;
+  min-height: 74px;
+  background: #e9f1fb;
+  color: #285da4;
+  border-radius: 10px;
+  font-size: 26px;
+}
+
+[data-theme="dark"] .tutorial {
+  background: #192638;
+  border-color: #344b68;
+}
+
+[data-theme="dark"] .tutorial-illustration {
+  background: #22344b;
+  color: #a8cdff;
+}
+
 @media (max-width:700px) {
   main {
     padding: 18px 12px;
@@ -418,10 +498,17 @@ footer {
 
   header {
     align-items: start;
+    flex-wrap: wrap;
   }
 
   .chip {
     font-size: 12px;
     padding: 8px 10px;
+  }
+}
+
+@media (max-width:480px) {
+  .tutorial-steps {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
